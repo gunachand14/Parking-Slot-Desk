@@ -1,0 +1,88 @@
+{% extends "base.html" %}
+{% block title %}Simulation - Parking Slot Desk{% endblock %}
+
+{% block content %}
+<section class="status-bar">
+  <strong>Simulation Mode:</strong>
+  <span class="badge badge-free">{{ free_count }} of {{ total_slots }} slot(s) free</span>
+  <span class="rate-note">
+    Test rounding (e.g., 61 minutes = 2 hours) and daily profit totals.
+  </span>
+</section>
+
+{% if sim_receipt %}
+<section class="card receipt-card">
+  <h2>Simulation Result</h2>
+  <p>
+    <strong>Vehicle:</strong> {{ sim_receipt.vehicle_no }} ({{ vehicle_labels[sim_receipt.vehicle_type] }}) |
+    <strong>Owner:</strong> {{ sim_receipt.owner }} |
+    <strong>Slot:</strong> {{ sim_receipt.slot_label }}
+  </p>
+  <p>
+    <strong>Simulated Time:</strong> {{ sim_receipt.simulated_minutes }} min |
+    <strong>In:</strong> {{ sim_receipt.in_time }} |
+    <strong>Out:</strong> {{ sim_receipt.out_time }} |
+    <strong>Billed Hours:</strong> {{ sim_receipt.billed_hours }} hr(s) |
+    <strong>Fee:</strong> <span class="fee-highlight">Rs {{ sim_receipt.fee }}</span>
+  </p>
+</section>
+{% endif %}
+
+<div class="grid-two">
+  <section class="card">
+    <h2>Simulate Exit Time for Parked Vehicle</h2>
+    {% if active_parkings %}
+      <form action="{{ url_for('simulation_exit') }}" method="post" class="stack-form">
+        <label>
+          Currently Parked Vehicle
+          <select name="park_id" required>
+            {% for row in active_parkings %}
+              <option value="{{ row.park_id }}">
+                {{ row.slot_label }} — {{ row.vehicle_no }} ({{ row.owner }}, {{ vehicle_labels[row.vehicle_type] }})
+              </option>
+            {% endfor %}
+          </select>
+        </label>
+        <label>
+          Time Spent Inside (minutes)
+          <input type="number" name="duration_minutes" min="0" max="525600" value="61" required>
+        </label>
+        <button type="submit" class="btn btn-primary">Simulate Exit &amp; Calculate Fee</button>
+      </form>
+    {% else %}
+      <p class="muted">No vehicles are currently parked. Park one on the User Side or run a full trip simulation on the right.</p>
+    {% endif %}
+  </section>
+
+  <section class="card">
+    <h2>Simulate Full Trip (Park + Exit)</h2>
+    <p class="muted">Uses a free slot, simulates staying for the given minutes, then exits and records the fee.</p>
+    <form action="{{ url_for('simulation_trip') }}" method="post" class="stack-form">
+      <label>
+        Vehicle Number
+        <input type="text" name="vehicle_no" placeholder="e.g. KA01SIM61" required maxlength="20">
+      </label>
+      <label>
+        Owner Name
+        <input type="text" name="owner" placeholder="e.g. Demo User" required maxlength="60">
+      </label>
+      <label>
+        Vehicle Type
+        <select name="vehicle_type">
+          <option value="two_wheeler">Two-Wheeler (Rs {{ vehicle_rates['two_wheeler'] }}/hr)</option>
+          <option value="car">Car (Rs {{ vehicle_rates['car'] }}/hr)</option>
+        </select>
+      </label>
+      <label>
+        Time Spent Inside (minutes)
+        <input type="number" name="duration_minutes" min="0" max="525600" value="61" required>
+      </label>
+      <label>
+        Parking Date (optional, defaults to today)
+        <input type="date" name="park_date">
+      </label>
+      <button type="submit" class="btn btn-secondary">Run Full Trip Simulation</button>
+    </form>
+  </section>
+</div>
+{% endblock %}

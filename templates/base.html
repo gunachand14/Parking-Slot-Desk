@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>{% block title %}Parking Slot Desk{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  <div class="bg-orb bg-orb-purple" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-red" aria-hidden="true"></div>
+
+  <header class="site-header">
+    <div class="header-inner">
+      <div>
+        <h1>Parking Slot Desk</h1>
+        <p class="subtitle">Hostel first-come, first-served parking tracker</p>
+      </div>
+      <nav aria-label="Section navigation" class="nav-tabs">
+        <a href="#user-section" data-section="user-section" class="nav-pill {% if active_page == 'user' %}active{% endif %}">User Side</a>
+        <a href="#manager-section" data-section="manager-section" class="nav-pill {% if active_page == 'manager' %}active{% endif %}">Manager Side</a>
+        <a href="#simulation-section" data-section="simulation-section" class="nav-pill {% if active_page == 'simulation' %}active{% endif %}">Simulation</a>
+        <a href="#summary-section" data-section="summary-section" class="nav-pill {% if active_page == 'summary' %}active{% endif %}">Summary</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        <div class="flash-list" role="status" aria-live="polite">
+          {% for category, message in messages %}
+            <div class="flash flash-{{ category }}">{{ message }}</div>
+          {% endfor %}
+        </div>
+      {% endif %}
+    {% endwith %}
+
+    {% block content %}{% endblock %}
+  </main>
+
+  <script>
+    (() => {
+      const pills = Array.from(document.querySelectorAll(".nav-pill"));
+      const sections = Array.from(document.querySelectorAll(".page-section"));
+
+      function setActive(id) {
+        pills.forEach((p) => p.classList.toggle("active", p.dataset.section === id));
+      }
+
+      pills.forEach((pill) => {
+        pill.addEventListener("click", (e) => {
+          const target = document.getElementById(pill.dataset.section);
+          if (!target) return;
+          e.preventDefault();
+          setActive(pill.dataset.section);
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          history.replaceState(null, "", "#" + pill.dataset.section);
+        });
+      });
+
+      if ("IntersectionObserver" in window && sections.length) {
+        const observer = new IntersectionObserver(
+          (entries) => {
+            entries.forEach((entry) => {
+              if (entry.isIntersecting) {
+                setActive(entry.target.id);
+              }
+            });
+          },
+          { rootMargin: "-25% 0px -60% 0px", threshold: 0 }
+        );
+        sections.forEach((sec) => observer.observe(sec));
+      }
+    })();
+  </script>
+</body>
+</html>

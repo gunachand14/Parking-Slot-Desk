@@ -1,0 +1,85 @@
+{% extends "base.html" %}
+{% block title %}Manager Side - Parking Slot Desk{% endblock %}
+
+{% block content %}
+<div class="grid-two">
+  <section class="card">
+    <h2>Add a Slot</h2>
+    <form action="{{ url_for('manager_add_slot') }}" method="post" class="stack-form">
+      <label>
+        Slot Label
+        <input type="text" name="label" placeholder="e.g. A-4" required maxlength="20">
+      </label>
+      <button type="submit" class="btn btn-primary">Add Slot</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Free Slots Right Now ({{ free_slots|length }})</h2>
+    {% if free_slots %}
+      <ul class="pill-list">
+        {% for slot in free_slots %}
+          <li class="pill pill-free">{{ slot.label }}</li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="muted">No free slots right now ({{ occupied_slots|length }} occupied).</p>
+    {% endif %}
+  </section>
+</div>
+
+<section class="card">
+  <h2>All Slots ({{ slots|length }})</h2>
+  {% if slots %}
+    <table>
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>Label</th>
+          <th>Status</th>
+          <th>Current Occupant</th>
+          <th>History Records</th>
+          <th>Delete</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for slot in slots %}
+        <tr>
+          <td>{{ slot.slot_id }}</td>
+          <td><strong>{{ slot.label }}</strong></td>
+          <td>
+            {% if slot.occupied == 0 %}
+              <span class="badge badge-free">Free</span>
+            {% else %}
+              <span class="badge badge-full">Occupied</span>
+            {% endif %}
+          </td>
+          <td>
+            {% if slot.occupied == 1 %}
+              {{ slot.current_vehicle }} ({{ slot.current_owner }})
+            {% else %}
+              <span class="muted">-</span>
+            {% endif %}
+          </td>
+          <td>{{ slot.history_count }}</td>
+          <td>
+            {% if slot.occupied == 0 and slot.history_count == 0 %}
+              <form action="{{ url_for('manager_delete_slot') }}" method="post" class="inline-form">
+                <input type="hidden" name="slot_id" value="{{ slot.slot_id }}">
+                <button type="submit" class="btn btn-danger btn-small">Delete</button>
+              </form>
+            {% elif slot.occupied == 1 %}
+              <span class="muted">Occupied</span>
+            {% else %}
+              <span class="muted">Has history</span>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No slots created yet. Add one above.</p>
+  {% endif %}
+</section>
+{% endblock %}

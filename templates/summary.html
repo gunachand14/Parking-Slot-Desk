@@ -1,0 +1,130 @@
+{% extends "base.html" %}
+{% block title %}Summary - Parking Slot Desk{% endblock %}
+
+{% block content %}
+<section class="stats-grid">
+  <div class="card stat-card">
+    <span class="stat-label">Slots Free Now</span>
+    <strong class="stat-value">{{ summary.slots.free_slots }} / {{ summary.slots.total_slots }}</strong>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Total Fees Collected</span>
+    <strong class="stat-value">Rs {{ summary.parkings.total_fees }}</strong>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Completed Parkings</span>
+    <strong class="stat-value">{{ summary.parkings.completed_parkings }}</strong>
+  </div>
+  <div class="card stat-card">
+    <span class="stat-label">Average Fee</span>
+    <strong class="stat-value">Rs {{ summary.parkings.avg_fee }}</strong>
+  </div>
+</section>
+
+<section class="card">
+  <h2>Free Slots Available Now</h2>
+  {% if summary.free_slot_labels %}
+    <ul class="pill-list">
+      {% for label in summary.free_slot_labels %}
+        <li class="pill pill-free">{{ label }}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">All slots are currently occupied.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Total Profits Earned Per Day</h2>
+  {% if summary.by_day %}
+    <table>
+      <thead>
+        <tr>
+          <th>Date</th>
+          <th>Completed Trips (COUNT)</th>
+          <th>Total Profit Earned (SUM)</th>
+          <th>Average Fee (AVG)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.by_day %}
+        <tr>
+          <td><strong>{{ row.park_date }}</strong></td>
+          <td>{{ row.completed_trips }}</td>
+          <td><strong>Rs {{ row.total_profit }}</strong></td>
+          <td>Rs {{ row.avg_fee }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No completed trips yet, so no daily profits recorded.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>SQL Breakdown by Vehicle Type</h2>
+  {% if summary.by_vehicle_type %}
+    <table>
+      <thead>
+        <tr>
+          <th>Vehicle Type</th>
+          <th>Total Trips (COUNT)</th>
+          <th>Currently Parked</th>
+          <th>Completed Trips</th>
+          <th>Total Fees (SUM)</th>
+          <th>Average Fee (AVG)</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.by_vehicle_type %}
+        <tr>
+          <td>{{ vehicle_labels[row.vehicle_type] }}</td>
+          <td>{{ row.total_trips }}</td>
+          <td>{{ row.active_count }}</td>
+          <td>{{ row.completed_count }}</td>
+          <td>Rs {{ row.total_fees }}</td>
+          <td>Rs {{ row.avg_fee }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No parking records yet.</p>
+  {% endif %}
+</section>
+
+<section class="card">
+  <h2>Recent Completed Parkings</h2>
+  {% if summary.recent_completed %}
+    <table>
+      <thead>
+        <tr>
+          <th>Slot</th>
+          <th>Vehicle</th>
+          <th>Owner</th>
+          <th>Type</th>
+          <th>In Time</th>
+          <th>Out Time</th>
+          <th>Fee</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in summary.recent_completed %}
+        <tr>
+          <td>{{ row.slot_label }}</td>
+          <td>{{ row.vehicle_no }}</td>
+          <td>{{ row.owner }}</td>
+          <td>{{ vehicle_labels[row.vehicle_type] }}</td>
+          <td>{{ row.in_time }}</td>
+          <td>{{ row.out_time }}</td>
+          <td><strong>Rs {{ row.fee }}</strong></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No completed parkings yet.</p>
+  {% endif %}
+</section>
+{% endblock %}

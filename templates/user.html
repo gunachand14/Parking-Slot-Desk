@@ -1,0 +1,106 @@
+{% extends "base.html" %}
+{% block title %}User Side - Parking Slot Desk{% endblock %}
+
+{% block content %}
+<section class="status-bar">
+  <strong>Availability:</strong>
+  {% if free_count > 0 %}
+    <span class="badge badge-free">{{ free_count }} of {{ total_slots }} slot(s) free</span>
+  {% else %}
+    <span class="badge badge-full">Lot Full (0 of {{ total_slots }} free)</span>
+  {% endif %}
+  <span class="rate-note">
+    Rates (rounded up per hour): Two-Wheeler = Rs {{ vehicle_rates['two_wheeler'] }}/hr | Car = Rs {{ vehicle_rates['car'] }}/hr
+  </span>
+</section>
+
+{% if last_receipt %}
+<section class="card receipt-card">
+  <h2>Exit Fee Receipt</h2>
+  <p>
+    <strong>Vehicle:</strong> {{ last_receipt.vehicle_no }} ({{ vehicle_labels[last_receipt.vehicle_type] }}) |
+    <strong>Owner:</strong> {{ last_receipt.owner }} |
+    <strong>Slot Freed:</strong> {{ last_receipt.slot_label }}
+  </p>
+  <p>
+    <strong>In:</strong> {{ last_receipt.in_time }} |
+    <strong>Out:</strong> {{ last_receipt.out_time }} |
+    <strong>Billed Hours:</strong> {{ last_receipt.billed_hours }} hr(s) |
+    <strong>Total Fee:</strong> <span class="fee-highlight">Rs {{ last_receipt.fee }}</span>
+  </p>
+</section>
+{% endif %}
+
+<div class="grid-two">
+  <section class="card">
+    <h2>Park a Vehicle</h2>
+    <form action="{{ url_for('user_park') }}" method="post" class="stack-form">
+      <label>
+        Vehicle Number
+        <input type="text" name="vehicle_no" placeholder="e.g. KA01AB1234" required maxlength="20">
+      </label>
+      <label>
+        Owner Name
+        <input type="text" name="owner" placeholder="e.g. Rahul Sharma" required maxlength="60">
+      </label>
+      <label>
+        Vehicle Type
+        <select name="vehicle_type">
+          <option value="two_wheeler">Two-Wheeler (Rs {{ vehicle_rates['two_wheeler'] }}/hr)</option>
+          <option value="car">Car (Rs {{ vehicle_rates['car'] }}/hr)</option>
+        </select>
+      </label>
+      <button type="submit" class="btn btn-primary">Park Vehicle</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Exit by Vehicle Number</h2>
+    <p class="muted">You can also click the Exit button directly in the table below.</p>
+    <form action="{{ url_for('user_exit') }}" method="post" class="stack-form">
+      <label>
+        Vehicle Number
+        <input type="text" name="vehicle_no" placeholder="e.g. KA01AB1234" required maxlength="20">
+      </label>
+      <button type="submit" class="btn btn-secondary">Exit Vehicle &amp; Calculate Fee</button>
+    </form>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Parked Now ({{ active_parkings|length }})</h2>
+  {% if active_parkings %}
+    <table>
+      <thead>
+        <tr>
+          <th>Slot</th>
+          <th>Vehicle Number</th>
+          <th>Owner</th>
+          <th>Type</th>
+          <th>In Time</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for row in active_parkings %}
+        <tr>
+          <td><strong>{{ row.slot_label }}</strong></td>
+          <td>{{ row.vehicle_no }}</td>
+          <td>{{ row.owner }}</td>
+          <td>{{ vehicle_labels[row.vehicle_type] }}</td>
+          <td>{{ row.in_time }}</td>
+          <td>
+            <form action="{{ url_for('user_exit') }}" method="post" class="inline-form">
+              <input type="hidden" name="park_id" value="{{ row.park_id }}">
+              <button type="submit" class="btn btn-small">Exit &amp; Pay</button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  {% else %}
+    <p class="muted">No vehicles are currently parked.</p>
+  {% endif %}
+</section>
+{% endblock %}

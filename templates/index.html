@@ -1,0 +1,416 @@
+{% extends "base.html" %}
+{% block title %}Parking Slot Desk{% endblock %}
+
+{% block content %}
+<section class="glass-card status-bar">
+  <div class="status-left">
+    <strong>Availability:</strong>
+    {% if free_count > 0 %}
+      <span class="badge badge-free">{{ free_count }} of {{ total_slots }} slot(s) free</span>
+    {% else %}
+      <span class="badge badge-full">Lot Full (0 of {{ total_slots }} free)</span>
+    {% endif %}
+  </div>
+  <span class="rate-note">
+    Two-Wheeler: <strong>Rs {{ vehicle_rates['two_wheeler'] }}/hr</strong> &middot;
+    Car: <strong>Rs {{ vehicle_rates['car'] }}/hr</strong>
+    <span class="muted">(rounded up per hour)</span>
+  </span>
+</section>
+
+{% if last_receipt %}
+<section class="glass-card receipt-card">
+  <h2>Exit Fee Receipt</h2>
+  <p>
+    <strong>Vehicle:</strong> {{ last_receipt.vehicle_no }} ({{ vehicle_labels[last_receipt.vehicle_type] }}) &middot;
+    <strong>Owner:</strong> {{ last_receipt.owner }} &middot;
+    <strong>Slot Freed:</strong> {{ last_receipt.slot_label }}
+  </p>
+  <p>
+    <strong>In:</strong> {{ last_receipt.in_time }} &middot;
+    <strong>Out:</strong> {{ last_receipt.out_time }} &middot;
+    <strong>Billed Hours:</strong> {{ last_receipt.billed_hours }} hr(s) &middot;
+    <strong>Total Fee:</strong> <span class="fee-highlight">Rs {{ last_receipt.fee }}</span>
+  </p>
+</section>
+{% endif %}
+
+{% if sim_receipt %}
+<section class="glass-card receipt-card">
+  <h2>Simulation Result</h2>
+  <p>
+    <strong>Vehicle:</strong> {{ sim_receipt.vehicle_no }} ({{ vehicle_labels[sim_receipt.vehicle_type] }}) &middot;
+    <strong>Owner:</strong> {{ sim_receipt.owner }} &middot;
+    <strong>Slot:</strong> {{ sim_receipt.slot_label }}
+  </p>
+  <p>
+    <strong>Simulated Time:</strong> {{ sim_receipt.simulated_minutes }} min &middot;
+    <strong>In:</strong> {{ sim_receipt.in_time }} &middot;
+    <strong>Out:</strong> {{ sim_receipt.out_time }} &middot;
+    <strong>Billed Hours:</strong> {{ sim_receipt.billed_hours }} hr(s) &middot;
+    <strong>Fee:</strong> <span class="fee-highlight">Rs {{ sim_receipt.fee }}</span>
+  </p>
+</section>
+{% endif %}
+
+<!-- USER SIDE -->
+<section id="user-section" class="page-section">
+  <div class="section-heading">
+    <span class="section-kicker">01 &middot; Desk Operations</span>
+    <h2>User Side</h2>
+  </div>
+
+  <div class="grid-two">
+    <div class="glass-card">
+      <h3>Park a Vehicle</h3>
+      <form action="{{ url_for('user_park') }}" method="post" class="stack-form">
+        <label>
+          Vehicle Number
+          <input type="text" name="vehicle_no" placeholder="e.g. KA01AB1234" required maxlength="20">
+        </label>
+        <label>
+          Owner Name
+          <input type="text" name="owner" placeholder="e.g. Rahul Sharma" required maxlength="60">
+        </label>
+        <label>
+          Vehicle Type
+          <select name="vehicle_type">
+            <option value="two_wheeler">Two-Wheeler (Rs {{ vehicle_rates['two_wheeler'] }}/hr)</option>
+            <option value="car">Car (Rs {{ vehicle_rates['car'] }}/hr)</option>
+          </select>
+        </label>
+        <button type="submit" class="btn btn-primary">Park Vehicle</button>
+      </form>
+    </div>
+
+    <div class="glass-card">
+      <h3>Exit by Vehicle Number</h3>
+      <p class="muted">Or click Exit &amp; Pay directly on any row below.</p>
+      <form action="{{ url_for('user_exit') }}" method="post" class="stack-form">
+        <label>
+          Vehicle Number
+          <input type="text" name="vehicle_no" placeholder="e.g. KA01AB1234" required maxlength="20">
+        </label>
+        <button type="submit" class="btn btn-danger-soft">Exit Vehicle &amp; Calculate Fee</button>
+      </form>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h3>Parked Now ({{ active_parkings|length }})</h3>
+    {% if active_parkings %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Slot</th>
+              <th>Vehicle Number</th>
+              <th>Owner</th>
+              <th>Type</th>
+              <th>In Time</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in active_parkings %}
+            <tr>
+              <td><strong>{{ row.slot_label }}</strong></td>
+              <td>{{ row.vehicle_no }}</td>
+              <td>{{ row.owner }}</td>
+              <td>{{ vehicle_labels[row.vehicle_type] }}</td>
+              <td>{{ row.in_time }}</td>
+              <td>
+                <form action="{{ url_for('user_exit') }}" method="post" class="inline-form">
+                  <input type="hidden" name="park_id" value="{{ row.park_id }}">
+                  <button type="submit" class="btn btn-small btn-danger-soft">Exit &amp; Pay</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No vehicles are currently parked.</p>
+    {% endif %}
+  </div>
+</section>
+
+<!-- MANAGER SIDE -->
+<section id="manager-section" class="page-section">
+  <div class="section-heading">
+    <span class="section-kicker">02 &middot; Slot Control</span>
+    <h2>Manager Side</h2>
+  </div>
+
+  <div class="grid-two">
+    <div class="glass-card">
+      <h3>Add a Slot</h3>
+      <form action="{{ url_for('manager_add_slot') }}" method="post" class="stack-form">
+        <label>
+          Slot Label
+          <input type="text" name="label" placeholder="e.g. A-6" required maxlength="20">
+        </label>
+        <button type="submit" class="btn btn-primary">Add Slot</button>
+      </form>
+    </div>
+
+    <div class="glass-card">
+      <h3>Free Slots Right Now ({{ free_slots|length }})</h3>
+      {% if free_slots %}
+        <ul class="pill-list">
+          {% for slot in free_slots %}
+            <li class="pill pill-free">{{ slot.label }}</li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="muted">No free slots right now ({{ occupied_slots|length }} occupied).</p>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h3>All Slots ({{ slots|length }})</h3>
+    {% if slots %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Label</th>
+              <th>Status</th>
+              <th>Current Occupant</th>
+              <th>History</th>
+              <th>Delete</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for slot in slots %}
+            <tr>
+              <td>{{ slot.slot_id }}</td>
+              <td><strong>{{ slot.label }}</strong></td>
+              <td>
+                {% if slot.occupied == 0 %}
+                  <span class="badge badge-free">Free</span>
+                {% else %}
+                  <span class="badge badge-full">Occupied</span>
+                {% endif %}
+              </td>
+              <td>
+                {% if slot.occupied == 1 %}
+                  {{ slot.current_vehicle }} ({{ slot.current_owner }})
+                {% else %}
+                  <span class="muted">-</span>
+                {% endif %}
+              </td>
+              <td>{{ slot.history_count }}</td>
+              <td>
+                {% if slot.occupied == 0 and slot.history_count == 0 %}
+                  <form action="{{ url_for('manager_delete_slot') }}" method="post" class="inline-form">
+                    <input type="hidden" name="slot_id" value="{{ slot.slot_id }}">
+                    <button type="submit" class="btn btn-danger btn-small">Delete</button>
+                  </form>
+                {% elif slot.occupied == 1 %}
+                  <span class="muted">Occupied</span>
+                {% else %}
+                  <span class="muted">Has history</span>
+                {% endif %}
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No slots created yet. Add one above.</p>
+    {% endif %}
+  </div>
+</section>
+
+<!-- SIMULATION -->
+<section id="simulation-section" class="page-section">
+  <div class="section-heading">
+    <span class="section-kicker">03 &middot; Time &amp; Fee Testing</span>
+    <h2>Simulation</h2>
+  </div>
+
+  <div class="grid-two">
+    <div class="glass-card">
+      <h3>Simulate Exit Time for Parked Vehicle</h3>
+      {% if active_parkings %}
+        <form action="{{ url_for('simulation_exit') }}" method="post" class="stack-form">
+          <label>
+            Currently Parked Vehicle
+            <select name="park_id" required>
+              {% for row in active_parkings %}
+                <option value="{{ row.park_id }}">
+                  {{ row.slot_label }} &mdash; {{ row.vehicle_no }} ({{ row.owner }}, {{ vehicle_labels[row.vehicle_type] }})
+                </option>
+              {% endfor %}
+            </select>
+          </label>
+          <label>
+            Time Spent Inside (minutes)
+            <input type="number" name="duration_minutes" min="0" max="525600" value="61" required>
+          </label>
+          <button type="submit" class="btn btn-primary">Simulate Exit &amp; Calculate Fee</button>
+        </form>
+      {% else %}
+        <p class="muted">No vehicles are currently parked. Park one above or run a full trip simulation on the right.</p>
+      {% endif %}
+    </div>
+
+    <div class="glass-card">
+      <h3>Simulate Full Trip (Park + Exit)</h3>
+      <p class="muted">Parks in a free slot, simulates staying for the given minutes, then exits and records the fee.</p>
+      <form action="{{ url_for('simulation_trip') }}" method="post" class="stack-form">
+        <label>
+          Vehicle Number
+          <input type="text" name="vehicle_no" placeholder="e.g. KA01SIM61" required maxlength="20">
+        </label>
+        <label>
+          Owner Name
+          <input type="text" name="owner" placeholder="e.g. Demo User" required maxlength="60">
+        </label>
+        <label>
+          Vehicle Type
+          <select name="vehicle_type">
+            <option value="two_wheeler">Two-Wheeler (Rs {{ vehicle_rates['two_wheeler'] }}/hr)</option>
+            <option value="car">Car (Rs {{ vehicle_rates['car'] }}/hr)</option>
+          </select>
+        </label>
+        <label>
+          Time Spent Inside (minutes)
+          <input type="number" name="duration_minutes" min="0" max="525600" value="61" required>
+        </label>
+        <label>
+          Parking Date (optional, defaults to today)
+          <input type="date" name="park_date">
+        </label>
+        <button type="submit" class="btn btn-primary">Run Full Trip Simulation</button>
+      </form>
+    </div>
+  </div>
+</section>
+
+<!-- SUMMARY -->
+<section id="summary-section" class="page-section">
+  <div class="section-heading">
+    <span class="section-kicker">04 &middot; SQL Analytics</span>
+    <h2>Summary &amp; Daily Profits</h2>
+  </div>
+
+  <div class="stats-grid">
+    <div class="glass-card stat-card">
+      <span class="stat-label">Slots Free Now</span>
+      <strong class="stat-value">{{ summary.slots.free_slots }} / {{ summary.slots.total_slots }}</strong>
+    </div>
+    <div class="glass-card stat-card">
+      <span class="stat-label">Total Fees Collected</span>
+      <strong class="stat-value">Rs {{ summary.parkings.total_fees }}</strong>
+    </div>
+    <div class="glass-card stat-card">
+      <span class="stat-label">Completed Parkings</span>
+      <strong class="stat-value">{{ summary.parkings.completed_parkings }}</strong>
+    </div>
+    <div class="glass-card stat-card stat-card-red">
+      <span class="stat-label">Average Fee</span>
+      <strong class="stat-value">Rs {{ summary.parkings.avg_fee }}</strong>
+    </div>
+  </div>
+
+  <div class="glass-card">
+    <h3>Total Profits Earned Per Day</h3>
+    {% if summary.by_day %}
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Completed Trips (COUNT)</th>
+              <th>Total Profit Earned (SUM)</th>
+              <th>Average Fee (AVG)</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for row in summary.by_day %}
+            <tr>
+              <td><strong>{{ row.park_date }}</strong></td>
+              <td>{{ row.completed_trips }}</td>
+              <td><strong class="fee-highlight">Rs {{ row.total_profit }}</strong></td>
+              <td>Rs {{ row.avg_fee }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      <p class="muted">No completed trips yet, so no daily profits recorded.</p>
+    {% endif %}
+  </div>
+
+  <div class="grid-two">
+    <div class="glass-card">
+      <h3>SQL Breakdown by Vehicle Type</h3>
+      {% if summary.by_vehicle_type %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Vehicle Type</th>
+                <th>Trips</th>
+                <th>Active</th>
+                <th>Total Fees</th>
+                <th>Avg Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary.by_vehicle_type %}
+              <tr>
+                <td>{{ vehicle_labels[row.vehicle_type] }}</td>
+                <td>{{ row.total_trips }}</td>
+                <td>{{ row.active_count }}</td>
+                <td>Rs {{ row.total_fees }}</td>
+                <td>Rs {{ row.avg_fee }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No parking records yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="glass-card">
+      <h3>Recent Completed Parkings</h3>
+      {% if summary.recent_completed %}
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Slot</th>
+                <th>Vehicle</th>
+                <th>Owner</th>
+                <th>Fee</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for row in summary.recent_completed %}
+              <tr>
+                <td>{{ row.slot_label }}</td>
+                <td>{{ row.vehicle_no }}</td>
+                <td>{{ row.owner }}</td>
+                <td><strong>Rs {{ row.fee }}</strong></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        <p class="muted">No completed parkings yet.</p>
+      {% endif %}
+    </div>
+  </div>
+</section>
+{% endblock %}
